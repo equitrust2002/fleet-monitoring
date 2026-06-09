@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub-Synchronized Mining Fleet Control Board & Ledger</title>
+    <style>
+        :root {
+            --bg-dark: #1a202c;
+            --bg-panel: #2d3748;
+            --text-light: #ffffff;
+            --text-dark: #2d3748;
+            --gold: #f6ad55;
+            --border-color: #cbd5e0;
+            --row-alt: #f7fafc;
+            --green: #48bb78;
+            --red: #e53e3e;
+            --blue: #3182ce;
+            --purple: #805ad5;
+        }
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            margin: 0; padding: 20px;
+            background-color: #edf2f7; color: var(--text-dark);
+            font-size: 13px;
+        }
+        /* Notification Banner */
+        .sync-banner {
+            background-color: var(--blue); color: white;
+            text-align: center; padding: 6px; font-weight: bold;
+            border-radius: 4px; margin-bottom: 10px; display: none;
+        }
+        /* GitHub Credentials Panel */
+        .config-panel {
+            background: #fff; border-left: 4px solid var(--gold);
+            padding: 12px 20px; border-radius: 4px; margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            display: flex; gap: 15px; align-items: center; flex-wrap: wrap;
+        }
+        .config-panel input {
+            padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;
+        }
+        /* Header Layout */
+        .header-container {
+            display: flex; justify-content: space-between; align-items: center;
+            background-color: var(--bg-dark); color: var(--text-light);
+            padding: 15px 25px; border-radius: 6px; margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .header-left h1 { margin: 0; font-size: 22px; color: var(--gold); letter-spacing: 0.5px; }
+        .header-left p { margin: 4px 0 0 0; font-size: 11px; color: #cbd5e0; text-transform: uppercase; letter-spacing: 1px; }
+        .meta-grid { display: grid; grid-template-columns: auto 150px auto 150px; gap: 8px; align-items: center; }
+        .meta-grid label { font-weight: bold; color: var(--gold); text-align: right; padding-right: 5px; }
+        .meta-grid input, .meta-grid select {
+            background-color: var(--bg-panel); border: 1px solid #4a5568;
+            color: var(--text-light); padding: 5px 8px; border-radius: 4px; width: 100%; outline: none;
+        }
+        /* Toolbar Controls */
+        .toolbar {
+            background-color: #ffffff; padding: 12px; border-radius: 6px;
+            margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); align-items: center;
+        }
+        .btn {
+            padding: 8px 14px; border: none; border-radius: 4px;
+            font-weight: bold; cursor: pointer; display: inline-flex;
+            align-items: center; gap: 6px; font-size: 12px; transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn-print { background-color: #4a5568; color: white; }
+        .btn-add { background-color: #667eea; color: white; }
+        .btn-csv-exp { background-color: #38a169; color: white; }
+        .btn-post { background-color: #d69e2e; color: white; }
+        .btn-ledger-save { background-color: var(--purple); color: white; }
+        .btn-save-cloud { background-color: var(--green); color: white; }
+        .btn-clear { background-color: var(--red); color: white; margin-left: auto; }
+        
+        /* Dashboard Matrix Layout */
+        .table-container {
+            background: #ffffff; border-radius: 6px; overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 15px;
+        }
+        .matrix-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .matrix-table th {
+            background-color: var(--bg-panel); color: var(--text-light);
+            text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px;
+            padding: 10px 12px; border: 1px solid #4a5568;
+        }
+        .matrix-table td { padding: 6px 12px; border: 1px solid #e2e8f0; vertical-align: middle; }
+        .matrix-table tr:nth-child(even) { background-color: var(--row-alt); }
+        
+        /* Rows Inner Dynamic Inputs */
+        input[type="text"].cell-input {
+            width: 100%; padding: 6px; border: 1px solid var(--border-color);
+            border-radius: 4px; font-size: 13px; background: #ffffff;
+        }
+        input[type="text"].cell-input.asset-name { font-weight: bold; color: #1a202c; border: 1px dashed transparent; background: transparent; }
+        input[type="text"].cell-input.asset-name:hover, input[type="text"].cell-input.asset-name:focus { border-color: var(--border-color); background: #fff; }
+        
+        .radio-group { display: flex; gap: 10px; white-space: nowrap; }
+        .radio-label { display: flex; align-items: center; gap: 3px; cursor: pointer; font-size: 12px; }
+        .btn-delete { background: transparent; border: none; color: var(--red); cursor: pointer; font-weight: bold; font-size: 14px; }
+
+        /* Integrated Historical Logs Panel */
+        .ledger-container { background: white; border-radius: 6px; padding: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px;}
+        .ledger-container h2 { margin: 0 0 10px 0; font-size: 14px; text-transform: uppercase; color: var(--bg-panel); border-bottom: 2px solid #e2e8f0; padding-bottom: 4px; }
+        .ledger-log { max-height: 250px; overflow-y: auto; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 10px; font-family: monospace; font-size: 11px; line-height: 1.5; }
+        .ledger-entry { border-bottom: 1px dashed #cbd5e0; padding: 6px 0; color: #4a5568; }
+        .timestamp { color: var(--blue); font-weight: bold; }
+        .log-type { font-weight: bold; color: var(--purple); }
+
+        /* MEDIA PRINT RENDERING CSS Rules */
+        @media print {
+            body { padding: 0; background-color: white; font-size: 11px; }
+            .toolbar, .btn, .sync-banner, .btn-delete, .config-panel { display: none !important; }
+            .header-container { background-color: #000 !important; color: #fff !important; border-radius: 0; box-shadow: none; padding: 10px; }
+            .meta-grid input, .meta-grid select { background: transparent !important; color: #000 !important; border: none !important; }
+            .matrix-table th { background-color: #333 !important; color: #fff !important; border: 1px solid #333 !important; }
+            .matrix-table td { border: 1px solid #999 !important; }
+            input[type="text"].cell-input { border: none !important; padding: 0 !important; background: transparent !important; }
+            .ledger-log { max-height: none !important; overflow: visible !important; background: transparent !important; border: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sync-banner" id="syncBanner">🔄 Cloud Status: Processing Stream...</div>
+
+    <div class="config-panel" id="configPanel">
+        <strong>🌐 GitHub Sync Link:</strong>
+        <input type="text" id="ghUser" placeholder="GitHub Username" style="width: 130px;">
+        <input type="text" id="ghRepo" placeholder="Repo Name (fleet-data)" style="width: 140px;">
+        <input type="password" id="ghToken" placeholder="Personal Access Token (PAT)" style="width: 220px;">
+        <button class="btn btn-print" style="padding: 5px 12px;" onclick="initializeGitHubConnection()">🔗 Sync Cloud Data</button>
+        <span id="syncStatus" style="font-size:11px; font-weight:bold; color:var(--red);">🔴 Disconnected</span>
+    </div>
+
+    <div class="header-container">
+        <div class="header-left">
+            <h1>FLEET OPERATIONS CONTROLLER</h1>
+            <p>GitHub Repository Database Synchronized Matrix &amp; Ledger</p>
+        </div>
+        <div class="header-right">
+            <div class="meta-grid">
+                <label for="shiftDate">SHIFT DATE:</label>
+                <input type="date" id="shiftDate" oninput="saveHeaderMeta('Metadata Change')">
+                <label for="supervisor">SUPERVISOR:</label>
+                <input type="text" id="supervisor" placeholder="Operator On Duty" oninput="saveHeaderMeta('Metadata Change')">
+                <label for="reportType">REPORT ZONE:</label>
+                <select id="reportType" onchange="saveHeaderMeta('Metadata Change')">
+                    <option value="AM">AM REPORT (Morning)</option>
+                    <option value="PM">PM REPORT (Afternoon)</option>
+                    <option value="FullDay">FULL DAY RECORD</option>
+                </select>
+                <label for="pitLocation">LOCATION:</label>
+                <input type="text" id="pitLocation" placeholder="Active Pit Area" oninput="saveHeaderMeta('Metadata Change')">
+            </div>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <button class="btn btn-print" onclick="window.print()">🖨️ Print Report / Save PDF</button>
+        <button class="btn btn-add" onclick="addNewMatrixRow()">➕ Add Custom Row Item</button>
+        <button class="btn btn-ledger-save" onclick="commitTransactionLedgerState()">💾 Save to Master Transaction Ledger</button>
+        <button class="btn btn-save-cloud" onclick="pushStateToGitHub()">🌐 Save &amp; Push Live Changes</button>
+        <button class="btn btn-csv-exp" onclick="exportCSVReport()">📤 Export CSV Data Summary</button>
+        <button class="btn btn-post" onclick="postToLedgerReport()">🧱 Post Snapshot Summary</button>
+        <button class="btn btn-clear" onclick="factoryResetLocalBaseline()">🧹 Factory Default Reset</button>
+    </div>
+
+    <div class="table-container">
+        <table class="matrix-table">
+            <thead>
+                <tr>
+                    <th style="width: 18%;">Unit / Asset Identifier (Editable)</th>
+                    <th style="width: 18%;">Assigned Driver / Operator</th>
+                    <th style="width: 18%;">Operator Status</th>
+                    <th style="width: 13%;">Fleet Status (AM)</th>
+                    <th style="width: 13%;">Fleet Status (PM)</th>
+                    <th style="width: 23%;">Specific Tasks To Be Actioned / Notes</th>
+                    <th style="width: 4%; text-align:center;">Action</th>
+                </tr>
+            </thead>
+            <tbody id="matrixBody"></tbody>
+        </table>
+    </div>
+
+    <div class="ledger-container">
+        <h2>📜 Live Site Operations &amp; Transaction History Ledger</h2>
+        <div class="ledger-log" id="ledgerLog">
+            <div class="ledger-entry"><span class="timestamp">[System Status]</span> Connect your GitHub token above to synchronize database streams.</div>
+        </div>
+    </div>
+
+    <script>
+        let activeDataState = {
+            metaState: { shiftDate: new Date().toISOString().split('T')[0], supervisor: "", reportType: "AM", pitLocation: "" },
+            matrixRows: [
+                { id: "1", asset: "DT 23 / DT 42", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "2", asset: "DT 24 / DT 41", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "3", asset: "DT 25 / DT 23", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "4", asset: "DT 26", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "5", asset: "DT 27 / DT 18", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "6", asset: "DT 28 / DT 24", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "7", asset: "DT 150 / DT 43", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "8", asset: "BH 36 / BH 022", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "9", asset: "BH PALHI 2 / BH 19", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "10", asset: "SDLG Wheel Loader WL/PL 002", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "11", asset: "SDLG Vibro Compactor / RR 001", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "12", asset: "SV-001", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "13", asset: "SV-002", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "14", asset: "NISSAN PATROL", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" },
+                { id: "15", asset: "NISSAN NAVARA WHITE", opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" }
+            ],
+            ledgerLogs: []
+        };
+
+        let currentFileSha = null; 
+        let pendingTransactions = []; // Temporarily store mutations before committing to the Master Ledger array
+        const matrixBody = document.getElementById('matrixBody');
+        const syncBanner = document.getElementById('syncBanner');
+
+        function renderMatrixUI() {
+            document.getElementById('shiftDate').value = activeDataState.metaState.shiftDate || "";
+            document.getElementById('supervisor').value = activeDataState.metaState.supervisor || "";
+            document.getElementById('reportType').value = activeDataState.metaState.reportType || "AM";
+            document.getElementById('pitLocation').value = activeDataState.metaState.pitLocation || "";
+
+            matrixBody.innerHTML = "";
+            activeDataState.matrixRows.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><input type="text" id="asset_${item.id}" class="cell-input asset-name" value="${item.asset || ''}" oninput="syncLocalCell('${item.id}', 'Asset Name')"></td>
+                    <td><input type="text" id="op_name_${item.id}" class="cell-input" value="${item.opName || ''}" oninput="syncLocalCell('${item.id}', 'Driver Name')" placeholder="Assigned staff"></td>
+                    <td>
+                        <div class="radio-group">
+                            <label class="radio-label"><input type="radio" name="op_status_${item.id}" value="Present" ${item.opStatus === 'Present' ? 'checked' : ''} onchange="syncLocalCell('${item.id}', 'Op Status')"> Pres</label>
+                            <label class="radio-label"><input type="radio" name="op_status_${item.id}" value="Fit" ${item.opStatus === 'Fit' ? 'checked' : ''} onchange="syncLocalCell('${item.id}', 'Op Status')"> Fit</label>
+                            <label class="radio-label"><input type="radio" name="op_status_${item.id}" value="Absent" ${item.opStatus === 'Absent' ? 'checked' : ''} onchange="syncLocalCell('${item.id}', 'Op Status')"> Abs</label>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="radio-group">
+                            <label class="radio-label"><input type="radio" name="am_status_${item.id}" value="Ready" ${item.amStatus === 'Ready' ? 'checked' : ''} onchange="syncLocalCell('${item.id}', 'AM Status')"> Ready</label>
+                            <label class="radio-label"><input type="radio" name="am_status_${item.id}" value="Down" ${item.amStatus === 'Down' ? 'checked' : ''} onchange="syncLocalCell('${item.id}', 'AM Status')"> Down</label>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="radio-group">
+                            <label class="radio-label"><input type="radio" name="pm_status_${item.id}" value="Ready" ${item.pmStatus === 'Ready' ? 'checked' : ''} onchange="syncLocalCell('${item.id}', 'PM Status')"> Ready</label>
+                            <label class="radio-label"><input type="radio" name="pm_status_${item.id}" value="Down" ${item.pmStatus === 'Down' ? 'checked' : ''} onchange="syncLocalCell('${item.id}', 'PM Status')"> Down</label>
+                        </div>
+                    </td>
+                    <td><input type="text" id="notes_${item.id}" class="cell-input" value="${item.notes || ''}" oninput="syncLocalCell('${item.id}', 'Action Notes')" placeholder="Actions required"></td>
+                    <td style="text-align:center;"><button class="btn-delete" onclick="deleteLocalRow('${item.id}', '${item.asset}')">❌</button></td>
+                `;
+                matrixBody.appendChild(tr);
+            });
+
+            renderLedgerUI();
+        }
+
+        function renderLedgerUI() {
+            const ledgerLogContainer = document.getElementById('ledgerLog');
+            ledgerLogContainer.innerHTML = "";
+            if (activeDataState.ledgerLogs && activeDataState.ledgerLogs.length > 0) {
+                [...activeDataState.ledgerLogs].reverse().forEach(log => {
+                    const div = document.createElement('div');
+                    div.className = 'ledger-entry';
+                    div.innerHTML = `<span class="timestamp">[${log.time}]</span> <span class="log-type">${log.zone}</span>: ${log.text} (User: <em>${log.user}</em>)`;
+                    ledgerLogContainer.appendChild(div);
+                });
+            } else {
+                ledgerLogContainer.innerHTML = `<div class="ledger-entry"><span class="timestamp">[Database Empty]</span> No transaction ledger entries recorded.</div>`;
+            }
+        }
+
+        function syncLocalCell(id, fieldsLabel) {
+            const index = activeDataState.matrixRows.findIndex(r => r.id === id);
+            if (index !== -1) {
+                activeDataState.matrixRows[index].asset = document.getElementById(`asset_${id}`).value;
+                activeDataState.matrixRows[index].opName = document.getElementById(`op_name_${id}`).value;
+                activeDataState.matrixRows[index].opStatus = document.querySelector(`input[name="op_status_${id}"]:checked`)?.value || "";
+                activeDataState.matrixRows[index].amStatus = document.querySelector(`input[name="am_status_${id}"]:checked`)?.value || "";
+                activeDataState.matrixRows[index].pmStatus = document.querySelector(`input[name="pm_status_${id}"]:checked`)?.value || "";
+                activeDataState.matrixRows[index].notes = document.getElementById(`notes_${id}`).value;
+
+                trackPendingTransaction(`Updated ${fieldsLabel} for Asset: ${activeDataState.matrixRows[index].asset}`);
+            }
+            saveHeaderMeta('Cell Synced');
+        }
+
+        function saveHeaderMeta(actionContext) {
+            activeDataState.metaState.shiftDate = document.getElementById('shiftDate').value;
+            activeDataState.metaState.supervisor = document.getElementById('supervisor').value;
+            activeDataState.metaState.reportType = document.getElementById('reportType').value;
+            activeDataState.metaState.pitLocation = document.getElementById('pitLocation').value;
+
+            if (actionContext === 'Metadata Change') {
+                trackPendingTransaction(`Changed Master Layout Header Properties`);
+            }
+        }
+
+        function trackPendingTransaction(description) {
+            if (!pendingTransactions.includes(description)) {
+                pendingTransactions.push(description);
+            }
+        }
+
+        // --- NEW WORKING LEDGER SAVING TRANSACTION LOGIC ---
+        function commitTransactionLedgerState() {
+            saveHeaderMeta();
+            const supervisor = activeDataState.metaState.supervisor || "Shift Dispatcher";
+            const zone = activeDataState.metaState.reportType;
+            const timeString = new Date().toLocaleTimeString() + ' ' + new Date().toLocaleDateString();
+
+            if (pendingTransactions.length === 0) {
+                // If fields haven't directly changed, write a general snapshot save state
+                let readyCount = 0;
+                activeDataState.matrixRows.forEach(r => {
+                    if ((zone === 'PM' ? r.pmStatus : r.amStatus) === 'Ready') readyCount++;
+                });
+                pendingTransactions.push(`Manual Ledger Save Block: [${readyCount}/${activeDataState.matrixRows.length} Units Ready]`);
+            }
+
+            // Loop through all gathered matrix transformations and commit them to the long-term history payload
+            pendingTransactions.forEach(transItem => {
+                activeDataState.ledgerLogs.push({
+                    time: timeString,
+                    zone: "TRANSACTION",
+                    user: supervisor,
+                    text: transItem
+                });
+            });
+
+            // Reset operational queues, build table components and alert user
+            pendingTransactions = [];
+            renderLedgerUI();
+            alert("🔒 State successfully locked into Master Ledger. Click 'Save & Push Live Changes' to safely sync with GitHub.");
+        }
+
+        function addNewMatrixRow() {
+            const label = prompt("Enter Name/Code Identifier for the Custom Fleet Asset Item Column:", "DT New Truck Unit");
+            if (!label) return;
+            saveHeaderMeta();
+            const newId = Date.now().toString();
+            activeDataState.matrixRows.push({ id: newId, asset: label, opName: "", opStatus: "", amStatus: "", pmStatus: "", notes: "" });
+            
+            activeDataState.ledgerLogs.push({
+                time: new Date().toLocaleTimeString() + ' ' + new Date().toLocaleDateString(),
+                zone: "ASSET ADDED",
+                user: activeDataState.metaState.supervisor || "Shift Dispatcher",
+                text: `Added structural fleet tracking element to row matrix: [${label}]`
+            });
+            
+            renderMatrixUI();
+        }
+
+        function deleteLocalRow(id, assetLabel) {
+            if (confirm(`Remove ${assetLabel} from tracking grid view?`)) {
+                saveHeaderMeta();
+                activeDataState.matrixRows = activeDataState.matrixRows.filter(r => r.id !== id);
+                
+                activeDataState.ledgerLogs.push({
+                    time: new Date().toLocaleTimeString() + ' ' + new Date().toLocaleDateString(),
+                    zone: "ASSET REMOVED",
+                    user: activeDataState.metaState.supervisor || "Shift Dispatcher",
+                    text: `Dropped structural fleet row matrix element from view: [${assetLabel}]`
+                });
+
+                renderMatrixUI();
+            }
+        }
+
+        function postToLedgerReport() {
+            saveHeaderMeta();
+            const supervisor = activeDataState.metaState.supervisor || "Shift Dispatcher";
+            const zone = activeDataState.metaState.reportType;
+            const timeString = new Date().toLocaleTimeString() + ' ' + new Date().toLocaleDateString();
+
+            let readyCount = 0;
+            activeDataState.matrixRows.forEach(r => {
+                const checkStatus = zone === 'PM' ? r.pmStatus : r.amStatus;
+                if (checkStatus === 'Ready') readyCount++;
+            });
+
+            const textSummary = `Snapshot Validation Summary: Monitored data registers ${readyCount} total operational assets functional out of ${activeDataState.matrixRows.length} active fleet tracking matrix indexes.`;
+            
+            activeDataState.ledgerLogs.push({ time: timeString, zone: "SNAPSHOT", user: supervisor, text: textSummary });
+            renderLedgerUI();
+        }
+
+        function factoryResetLocalBaseline() {
+            if (confirm("Reset current layout back to default fleet manifest items list?")) {
+                localStorage.clear();
+                window.location.reload();
+            }
+        }
+
+        function getGitHubConfig() {
+            return {
+                user: document.getElementById('ghUser').value.trim(),
+                repo: document.getElementById('ghRepo').value.trim(),
+                token: document.getElementById('ghToken').value.trim(),
+                path: 'fleet_operations_db.json'
+            };
+        }
+
+        function showSyncBanner(text, bgColor = '#3182ce') {
+            syncBanner.innerText = text;
+            syncBanner.style.backgroundColor = bgColor;
+            syncBanner.style.display = 'block';
+        }
+        function hideSyncBanner() { syncBanner.style.display = 'none'; }
+
+        async function initializeGitHubConnection() {
+            const config = getGitHubConfig();
+            if(!config.user || !config.repo || !config.token) {
+                return;
+            }
+
+            localStorage.setItem('gh_sync_settings', JSON.stringify({ user: config.user, repo: config.repo, token: config.token }));
+            showSyncBanner("🗄️ Querying GitHub Repository Storage Cluster...");
+            const url = `https://api.github.com/repos/${config.user}/${config.repo}/contents/${config.path}`;
+
+            try {
+                const response = await fetch(url, {
+                    headers: { 'Authorization': `token ${config.token}`, 'Accept': 'application/vnd.github.v3+json' }
+                });
+
+                if (response.status === 200) {
+                    const fileData = await response.json();
+                    currentFileSha = fileData.sha;
+                    const decodedJsonString = decodeURIComponent(atob(fileData.content).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+                    activeDataState = JSON.parse(decodedJsonString);
+                    
+                    document.getElementById('syncStatus').innerHTML = "🟢 Connected &amp; Synced Live";
+                    document.getElementById('syncStatus').style.color = "var(--green)";
+                    renderMatrixUI();
+                    hideSyncBanner();
+                } else if (response.status === 404) {
+                    document.getElementById('syncStatus').innerHTML = "🟡 Verified Base Repo (New File Ready)";
+                    document.getElementById('syncStatus').style.color = "#dd6b20";
+                    hideSyncBanner();
+                }
+            } catch (err) {
+                document.getElementById('syncStatus').innerHTML = "🔴 Authentication Failed";
+                document.getElementById('syncStatus').style.color = "var(--red)";
+                hideSyncBanner();
+            }
+        }
+
+        async function pushStateToGitHub() {
+            saveHeaderMeta();
+            const config = getGitHubConfig();
+            if(!config.token) { alert("Active authentication token mapping missing. Authenticate repository tracking setup first."); return; }
+
+            showSyncBanner("📤 Uploading operational matrix package data payload...", "var(--gold)");
+            const url = `https://api.github.com/repos/${config.user}/${config.repo}/contents/${config.path}`;
+            
+            try {
+                const checkRes = await fetch(url, { headers: { 'Authorization': `token ${config.token}` } });
+                if(checkRes.status === 200) { const data = await checkRes.json(); currentFileSha = data.sha; }
+            } catch(e){}
+
+            const jsonPayloadString = JSON.stringify(activeDataState, null, 2);
+            const base64EncodedData = btoa(encodeURIComponent(jsonPayloadString).replace(/%([0-9A-F]{2})/g, (match, p1) => String.fromCharCode('0x' + p1)));
+
+            const commitBody = {
+                message: `Operational Update: Full Transaction Update committed to Ledger - ${new Date().toLocaleTimeString()}`,
+                content: base64EncodedData,
+                sha: currentFileSha || undefined
+            };
+
+            try {
+                const postResponse = await fetch(url, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `token ${config.token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(commitBody)
+                });
+
+                if(postResponse.ok) {
+                    const resData = await postResponse.json();
+                    currentFileSha = resData.content.sha;
+                    showSyncBanner("✅ Complete: Changes Saved and Broadcast Live Online!", "var(--green)");
+                    setTimeout(hideSyncBanner, 2000);
+                } else {
+                    throw new Error();
+                }
+            } catch(err) {
+                hideSyncBanner();
+                alert("Write routine error: Git payload transmission failed.");
+            }
+        }
+
+        function exportCSVReport() {
+            saveHeaderMeta();
+            let csv = [];
+            csv.push(`SHIFT DATE,${activeDataState.metaState.shiftDate},SUPERVISOR,${activeDataState.metaState.supervisor},REPORT ZONE,${activeDataState.metaState.reportType},LOCATION,${activeDataState.metaState.pitLocation}`);
+            csv.push('');
+            csv.push('ASSET MATRIX IDENTIFIER,OPERATOR ASSIGNED PERSONNEL,OPERATOR DUTY STATUS,FLEET STATUS (AM),FLEET STATUS (PM),TASKS TO BE ACTIONED / NOTES REMARKS');
+            
+            activeDataState.matrixRows.forEach(row => {
+                csv.push(`"${row.asset}","${row.opName}","${row.opStatus}","${row.amStatus}","${row.pmStatus}","${row.notes}"`);
+            });
+            
+            csv.push('');
+            csv.push('PERMANENT COMPREHENSIVE MASTER TRANSACTION LEDGER LOGS');
+            csv.push('TIMESTAMP RECORD,ENTRY TYPE,VALIDATED SUPERVISOR USER,LEDGER LOG TRANSACTIONS DESC');
+            activeDataState.ledgerLogs.forEach(log => {
+                csv.push(`"${log.time}","${log.zone}","${log.user}","${log.text}"`);
+            });
+
+            const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", `FLEET_REPORT_SHIFT_${activeDataState.metaState.shiftDate || 'EXPORT'}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        window.onload = function() {
+            const cachedSettings = localStorage.getItem('gh_sync_settings');
+            if(cachedSettings) {
+                const parsed = JSON.parse(cachedSettings);
+                document.getElementById('ghUser').value = parsed.user || "";
+                document.getElementById('ghRepo').value = parsed.repo || "";
+                document.getElementById('ghToken').value = parsed.token || "";
+                initializeGitHubConnection();
+            } else {
+                renderMatrixUI();
+            }
+            
+            setInterval(() => {
+                const config = getGitHubConfig();
+                if(config.token && config.user && config.repo && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+                    initializeGitHubConnection();
+                }
+            }, 30000);
+        }
+    </script>
+</body>
+</html>
+
